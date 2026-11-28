@@ -4,7 +4,7 @@ const { dirname, join } = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
 const { promisify } = require("node:util");
 const { normalizePlan } = require("./plan-data.js");
-const { readJson, planIdFromPath, readEmail, readRegistration } = require("./account-http.cjs");
+const { readJson, planIdFromPath, documentKindFromPath, readDocumentUpdate, readEmail, readRegistration } = require("./account-http.cjs");
 
 const deriveKey = promisify(scrypt);
 const passwordOptions = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
@@ -44,6 +44,14 @@ db.exec(`
     updated_at INTEGER NOT NULL
   ) STRICT;
   CREATE INDEX IF NOT EXISTS plans_by_account ON plans(account_id, updated_at);
+  CREATE TABLE IF NOT EXISTS account_documents (
+    account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    data TEXT NOT NULL,
+    revision INTEGER NOT NULL DEFAULT 1,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (account_id, kind)
+  ) STRICT;
   CREATE TABLE IF NOT EXISTS garmin_connections (
     account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
     encrypted_key TEXT,
@@ -70,6 +78,12 @@ const statements = {
     WHERE id = ? AND account_id = ? AND version = ?
   `),
   removePlan: db.prepare("DELETE FROM plans WHERE id = ? AND account_id = ? AND version = ?"),
+  getDocument: db.prepare("SELECT data, revision FROM account_documents WHERE account_id = ? AND kind = ?"),
+  addDocument: db.prepare("INSERT INTO account_documents (account_id, kind, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING"),
+  updateDocument: db.prepare(`
+    UPDATE account_documents SET data = ?, revision = revision + 1, updated_at = ?
+    WHERE account_id = ? AND kind = ? AND revision = ?
+  `),
 };
 let authWindow = 0;
 let authAttempts = 0;
@@ -176,8 +190,28 @@ async function handleAccounts(request, response, pathname, sendJson) {
     return sendJson(response, 200, { user: null });
   }
   const planId = planIdFromPath(pathname);
-  if (pathname !== "/api/plans" && !planId) return sendJson(response, 404, { error: "Seite nicht gefunden." });
+  const documentKind = documentKindFromPath(pathname);
+  if (pathname !== "/api/plans" && !planId && !documentKind) return sendJson(response, 404, { error: "Seite nicht gefunden." });
   if (!account) return sendJson(response, 401, { error: "Melde dich an, um deine Pläne zu öffnen." });
+
+  if (documentKind && method === "GET") {
+    const found = statements.getDocument.get(account.id, documentKind);
+    return sendJson(response, 200, { revision: found?.revision ?? 0, data: found ? JSON.parse(found.data) : null });
+  }
+  if (documentKind && method === "PUT") {
+    const update = await readDocumentUpdate(request);
+    if (!statements.getSession.get(tokenHash, Date.now())) {
+      return sendJson(response, 401, { error: "Deine Sitzung ist abgelaufen." });
+    }
+    if (!update) return sendJson(response, 400, { error: "Ungültige oder zu große Synchronisierungsdaten." });
+    const data = JSON.stringify(update.data);
+    const change = update.revision === 0
+      ? statements.addDocument.run(account.id, documentKind, data, Date.now())
+      : statements.updateDocument.run(data, Date.now(), account.id, documentKind, update.revision);
+    if (!change.changes) return sendJson(response, 409, { error: "Die Daten wurden auf einem anderen Gerät geändert." });
+    return sendJson(response, 200, { revision: update.revision + 1 });
+  }
+  if (documentKind) return sendJson(response, 405, { error: "Diese Anfrage wird nicht unterstützt." });
 
   if (pathname === "/api/plans" && method === "GET") {
     return sendJson(response, 200, { plans: statements.listPlans.all(account.id) });

@@ -1,7 +1,9 @@
 const maxBodyBytes = 1024 * 1024;
+const maxDocumentBytes = 4 * 1024 * 1024;
+const documentKinds = new Set(["diary", "journal"]);
 
-async function readJson(request) {
-  if (Number(request.headers["content-length"]) > maxBodyBytes) {
+async function readJson(request, limit = maxBodyBytes) {
+  if (Number(request.headers["content-length"]) > limit) {
     request.resume();
     return null;
   }
@@ -10,7 +12,7 @@ async function readJson(request) {
     if (parsed !== undefined) {
       const raw = typeof parsed === "string" ? parsed
         : Buffer.isBuffer(parsed) ? parsed.toString("utf8") : JSON.stringify(parsed);
-      if (Buffer.byteLength(raw) > maxBodyBytes) return null;
+      if (Buffer.byteLength(raw) > limit) return null;
       return JSON.parse(raw);
     }
   } catch {
@@ -20,7 +22,7 @@ async function readJson(request) {
   const chunks = [];
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
-    if (size > maxBodyBytes) {
+    if (size > limit) {
       request.resume();
       return null;
     }
@@ -35,6 +37,19 @@ async function readJson(request) {
 
 function planIdFromPath(pathname) {
   return pathname.match(/^\/api\/plans\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/)?.[1];
+}
+
+function documentKindFromPath(pathname) {
+  const kind = pathname.match(/^\/api\/documents\/([a-z]{1,20})$/)?.[1];
+  return documentKinds.has(kind) ? kind : undefined;
+}
+
+// Ein Kontodokument ist das Tagebuch oder das Trainingsprotokoll eines Kontos als JSON-Objekt.
+async function readDocumentUpdate(request) {
+  const body = await readJson(request, maxDocumentBytes);
+  const valid = body && Number.isSafeInteger(body.revision) && body.revision >= 0 &&
+    body.data !== null && typeof body.data === "object" && !Array.isArray(body.data);
+  return valid ? { revision: body.revision, data: body.data } : null;
 }
 
 function readEmail(value) {
@@ -125,10 +140,11 @@ async function routeAccountRequest(request, response, pathname, origin, handleAc
     }
   }
   try {
-    if (pathname === "/api/social" && !handleAccounts.resolveSession) {
+    // Der lokale SQLite-Modus kennt zwar Sitzungen (für Garmin), aber weder Social noch den Lebensmittelkatalog.
+    if (pathname === "/api/social" && !handleAccounts.cloud) {
       return sendJson(response, 503, { error: "Social benötigt die Supabase-Kontospeicherung." });
     }
-    if (pathname === "/api/foods" && !handleAccounts.resolveSession) {
+    if (pathname === "/api/foods" && !handleAccounts.cloud) {
       return sendJson(response, 503, { error: "Der Lebensmittelkatalog benötigt die Supabase-Kontospeicherung." });
     }
     if (pathname === "/api/garmin") {
@@ -141,4 +157,4 @@ async function routeAccountRequest(request, response, pathname, origin, handleAc
   }
 }
 
-module.exports = { readJson, planIdFromPath, readEmail, readRegistration, sendJson, routeAccountRequest };
+module.exports = { maxBodyBytes, maxDocumentBytes, readJson, documentKindFromPath, readDocumentUpdate, planIdFromPath, readEmail, readRegistration, sendJson, routeAccountRequest };

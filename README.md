@@ -17,7 +17,7 @@ Falls `node` in deiner PowerShell fehlt, kannst du aus dem Repository-Ordner die
 
 Öffne danach die [lokale App](http://127.0.0.1:3000). Beim ersten Aufruf erscheint die Anmeldung. Eine gültige Sitzung öffnet die App direkt.
 
-Das Dashboard zeigt deine erfassten Tageswerte und die heute geplante Einheit aus deinem aktuellen Trainingsplan. Tageswerte und absolvierte Trainings werden in diesem Browser getrennt nach Konto gespeichert. Die persönlichen Trainingspläne werden über den Server gespeichert.
+Das Dashboard zeigt deine erfassten Tageswerte und die heute geplante Einheit aus deinem aktuellen Trainingsplan. Tageswerte, Ernährungstagebuch und absolvierte Trainings werden pro Konto im Browser zwischengespeichert und mit dem Server synchronisiert (siehe [Gerätesynchronisierung](#gerätesynchronisierung)). Die persönlichen Trainingspläne werden über den Server gespeichert.
 
 Unter **Training** findest du den Wochenkalender und die zum gewählten Tag passende Krafttrainingseinheit. **Cardio** hat einen eigenen Navigationspunkt. Die Übungsbibliothek ist über den Trainingsplan erreichbar und bietet Suche und Filter für Muskelgruppe und Gerätetyp. Jede Übungsdetailansicht zeigt eine schematische Beispielposition mit Gerät oder Zubehör. Die Übungsdaten liegen in `exercises.js`, die Bildzuordnungen in `exercise-scenes.js`.
 
@@ -59,9 +59,9 @@ Vor einer neuen Einheit beantwortest du den Check-in zu Muskelkater und getrennt
 
 Die Übungsmaske zeigt einen Basisvorschlag aus vergleichbaren Arbeitssätzen und den Tagesvorschlag nach dem Check-in. **Vorschlag für offene Sätze übernehmen** füllt nur unbearbeitete Felder; erst das Abhaken zählt als absolvierter Satz. Aufwärmsätze lassen sich kennzeichnen und werden für die Vorschläge nicht verwendet. Unter **Gewichtsangabe und Gerät einstellen** legst du Gewichtsschritt, Gewichtsart und Gerätekennung fest. Maschinengewichte werden erst mit passender Gerätekennung verglichen. Die Näherungen, Progressionsregeln, Muskelgruppen-Zuordnung und Grenzen stehen in [TRAINING-GUIDANCE.md](TRAINING-GUIDANCE.md).
 
-**Pausieren** stoppt Trainingsdauer und Erholungstimer. **Verlassen** pausiert die Einheit und speichert sie für dein Konto in diesem Browser. Über die Tageskachel oder **Training pausiert** setzt du sie auch nach Neuladen fort. Die Zusammenfassung zeigt tatsächliche Sätze und vollständig erledigte Übungen. Für einen unvollständigen Abschluss ist eine Bestätigung nötig; übersprungene Sätze zählen nicht in den Statistiken.
+**Pausieren** stoppt Trainingsdauer und Erholungstimer. **Verlassen** pausiert die Einheit und speichert sie für dein Konto. Über die Tageskachel oder **Training pausiert** setzt du sie auch nach Neuladen fort. Die Zusammenfassung zeigt tatsächliche Sätze und vollständig erledigte Übungen. Für einen unvollständigen Abschluss ist eine Bestätigung nötig; übersprungene Sätze zählen nicht in den Statistiken.
 
-Die Einheit ist zunächst eine eigene Kopie. Nach dem Abschluss entscheidest du bei Planänderungen zwischen **Nur für dieses Training** und **Für zukünftige Trainings übernehmen**. Nur Übungsauswahl, Reihenfolge und Zielvorgaben werden nach Bestätigung in die ursprüngliche Planeinheit übernommen. Tatsächliche Gewichte, tatsächliche Wiederholungen und Erledigt-Markierungen bleiben im Trainingsprotokoll. Geänderte oder gelöschte Ausgangspläne werden erkannt; andere Trainingstage werden nicht überschrieben. Ein fehlgeschlagenes Speichern des Plans lässt Training und Entscheidung für einen erneuten Versuch erhalten. Offene Entscheidungen erreichst du über **Planänderungen prüfen**. Trainingseinträge und laufende Einheiten werden weiterhin nicht zwischen Geräten synchronisiert.
+Die Einheit ist zunächst eine eigene Kopie. Nach dem Abschluss entscheidest du bei Planänderungen zwischen **Nur für dieses Training** und **Für zukünftige Trainings übernehmen**. Nur Übungsauswahl, Reihenfolge und Zielvorgaben werden nach Bestätigung in die ursprüngliche Planeinheit übernommen. Tatsächliche Gewichte, tatsächliche Wiederholungen und Erledigt-Markierungen bleiben im Trainingsprotokoll. Geänderte oder gelöschte Ausgangspläne werden erkannt; andere Trainingstage werden nicht überschrieben. Ein fehlgeschlagenes Speichern des Plans lässt Training und Entscheidung für einen erneuten Versuch erhalten. Offene Entscheidungen erreichst du über **Planänderungen prüfen**. Trainingseinträge und laufende Einheiten werden mit deinem Konto synchronisiert.
 
 Die Regeln für Vorschläge, Fortschritt, Pausenzeit und einmaligen Abschluss werden mit `node --test` geprüft. Den Build prüfst du mit `node build-vercel.cjs`.
 
@@ -91,6 +91,18 @@ Ohne die beiden Supabase-Einstellungen verwendet der lokale Server weiterhin Nut
 
 Mit **Lokalen Entwurf übernehmen** kopierst du nach der Anmeldung einen vorhandenen Entwurf in dein Konto. Wenn du einen Entwurf in einer direkt geöffneten `index.html` gespeichert hast, öffne sie erneut und wähle **Lokalen Entwurf exportieren**. Importiere die Datei anschließend im Konto über **Exportierten Plan übernehmen**.
 
+### Gerätesynchronisierung
+
+Wende einmalig `supabase/migrations/20261128000100_fitness_account_documents.sql` in Supabase an. Danach speichert die App das Ernährungstagebuch mit Tageswerten (Schritte, Gewicht, Cardio, Mobilität) und das Trainingsprotokoll (absolvierte und laufende Einheiten, Krafttests, Gewichtsstufen) zusätzlich in deinem Konto. Handy und PC zeigen so denselben Stand. Im lokalen SQLite-Modus legt der Server die Tabelle selbst an.
+
+So funktioniert es: Jede Änderung wird sofort im Browser gespeichert und etwa 1,5 Sekunden später an den Server geschickt. Beim Öffnen der App, beim Zurückkehren in den Tab, nach einem Verbindungsabbruch und alle zwei Minuten holt die App den aktuellen Stand. Jeder gespeicherte Stand hat eine Revisionsnummer. Hat ein anderes Gerät inzwischen gespeichert, lehnt der Server ab (HTTP 409) und die App führt beide Stände zusammen (`account-sync.js`):
+
+- Einträge, die nur auf einem Gerät neu sind, werden übernommen. Einträge werden über ihre `id` erkannt.
+- Ein auf einem Gerät gelöschter Eintrag bleibt gelöscht. Eine abgeschlossene Einheit wird nicht durch eine ältere laufende Kopie wiederhergestellt.
+- Ändern beide Geräte denselben Wert, gewinnt das Gerät, das gerade speichert.
+
+Beim ersten Anmelden nach dem Update lädt jedes Gerät seine bisherigen Browserdaten hoch, und die Daten aller Geräte werden zusammengeführt. Pro Konto und Bereich sind bis zu 4 MB möglich. Den Garmin-Laufdaten-Cache lädt jedes Gerät weiterhin selbst von Garmin.
+
 ### Social
 
 Wende für Social einmalig `supabase/migrations/20261109000100_fitness_social.sql` in Supabase an. Die App verwendet dieselbe Anmeldung und dieselben Supabase-Einstellungen wie für Trainingspläne. Der SQL Editor im Dashboard kann die Migration direkt ausführen. Bei einem späteren Wechsel zur CLI markiere eine bereits im SQL Editor ausgeführte Migration als angewendet. [Supabase-Migrationsworkflow](https://supabase.com/docs/guides/deployment/database-migrations)
@@ -104,7 +116,8 @@ Das Repository ist für Vercel eingerichtet. Dort liefert Vercel die Browserdate
 1. Verbinde das GitHub-Repository unter **Settings → Git** mit dem Vercel-Projekt. Pushes auf den Produktionsbranch `main` lösen ein Deployment aus. [Vercel-Git-Integration](https://vercel.com/docs/git)
 2. Setze in Vercel für die Produktionsumgebung `SUPABASE_URL` und `SUPABASE_PUBLISHABLE_KEY` aus dem Supabase-Projekt. Lass die Vercel-Systemvariablen verfügbar. Bei einer eigenen Domain kannst du zusätzlich `FITNESS_PUBLIC_ORIGIN` auf deren HTTPS-Adresse setzen. [Vercel-Umgebungsvariablen](https://vercel.com/docs/environment-variables)
 3. Hinterlege nach dem Deployment die öffentliche HTTPS-Adresse als **Site URL** in Supabase und erlaube unter **Redirect URLs** zusätzlich diese Adresse mit dem Pfad `/auth/confirm`. [Supabase-Weiterleitungen](https://supabase.com/docs/guides/auth/redirect-urls)
-4. Richte für die Selbstregistrierung externer Nutzer einen eigenen SMTP-Versand ein. Der Standardversand ist auf E-Mail-Adressen des Supabase-Teams beschränkt. [Supabase-Mailversand](https://supabase.com/docs/guides/auth/auth-smtp)
+4. **Pflicht, sobald Freunde sich registrieren sollen:** Richte unter **Authentication → Emails → SMTP Settings** einen eigenen SMTP-Versand ein (zum Beispiel Resend, Brevo oder das Postfach eurer Domain). Der Standardversand von Supabase schickt Bestätigungsmails nur an Mitglieder des Supabase-Teams und ist stark begrenzt. Ohne eigenen Versand zeigt die App bei der Registrierung den Hinweis, dass noch keine Bestätigungs-E-Mail verschickt werden kann. [Supabase-Mailversand](https://supabase.com/docs/guides/auth/auth-smtp)
+5. Setze `FITNESS_GARMIN_COOKIE_KEY` einmalig (32 zufällige Bytes als Hex, zum Beispiel `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) und ändere ihn danach **nie** mehr. Mit einem neuen Wert lassen sich alle gespeicherten Garmin-Verbindungen nicht mehr entschlüsseln, und jeder Nutzer muss Garmin neu verbinden. Bewahre den Wert zusätzlich sicher außerhalb von Vercel auf.
 
 Der lokale Vercel-Build lässt sich mit `node build-vercel.cjs` prüfen. Für einen eigenen HTTPS-Reverse-Proxy kannst du weiterhin `server.cjs` verwenden und `FITNESS_PUBLIC_ORIGIN` auf die öffentliche HTTPS-Adresse setzen.
 
@@ -112,4 +125,4 @@ Der lokale Vercel-Build lässt sich mit `node build-vercel.cjs` prüfen. Für ei
 
 Commits auf `main` werden automatisch von Vercel gebaut und nach erfolgreichem Build unter [der App-Adresse](https://fitness-app-two-ruddy.vercel.app) veröffentlicht. `vercel.json` aktiviert Git-Deployments ausdrücklich. Für die tägliche Arbeit genügen Commit und Push nach GitHub; ein zusätzlicher Upload zu Vercel entfällt.
 
-Für parallele Arbeit könnt ihr eigene Branches verwenden und fertige Änderungen per Pull Request nach `main` übernehmen. Vercel veröffentlicht dann den zusammengeführten Stand. Den Build-Status findet ihr beim jeweiligen Commit auf GitHub und im Vercel-Projekt unter **Deployments**.
+Für parallele Arbeit könnt ihr eigene Branches verwenden und fertige Änderungen per Pull Request nach `main` übernehmen. Vercel veröffentlicht dann den zusammengeführten Stand. GitHub Actions (`.github/workflows/ci.yml`) führt bei jedem Push und Pull Request alle Tests mit `node --test` und den Vercel-Build aus. Ein roter Haken am Pull Request zeigt, dass vor dem Zusammenführen etwas repariert werden muss. Löscht Branches nach dem Zusammenführen, damit klar bleibt, woran gerade gearbeitet wird. Den Build-Status findet ihr beim jeweiligen Commit auf GitHub und im Vercel-Projekt unter **Deployments**.
