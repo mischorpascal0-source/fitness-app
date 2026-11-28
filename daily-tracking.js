@@ -622,6 +622,19 @@ const dailyTracking = (() => {
     render,
     recordCardio: saveCardio,
     getWeightDates: () => Object.keys(data.weights),
+    // Für das Onboarding: Ist es schon erledigt, und gibt es bereits Einträge in diesem Konto?
+    getOnboardingState: () => ({
+      done: Boolean(data.profile?.onboardedAt),
+      hasEntries: Boolean(data.foods.length || data.cardio.length || Object.keys(data.steps).length || Object.keys(data.weights).length),
+      goals: { ...data.goals },
+    }),
+    completeOnboarding({ goal, level, steps, calories } = {}, status) {
+      return commit((next) => {
+        next.profile = { ...next.profile, onboardedAt: Date.now(), ...(goal ? { goal } : {}), ...(level ? { level } : {}) };
+        if (Number.isFinite(steps)) next.goals.steps = steps;
+        if (Number.isFinite(calories)) next.goals.calories = calories;
+      }, status);
+    },
     getSocialEntries: () => ({
       nutrition: data.foods.map(({ date, meal }) => ({ id: `${date}:${mealNames.indexOf(meal)}`, date, value: 1 })),
       cardio: data.cardio.map(({ id, date, minutes }) => ({ id, date, value: minutes })),

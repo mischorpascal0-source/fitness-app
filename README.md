@@ -21,6 +21,10 @@ Das Dashboard zeigt deine erfassten Tageswerte und die heute geplante Einheit au
 
 Unter **Training** findest du den Wochenkalender und die zum gewählten Tag passende Krafttrainingseinheit. **Cardio** hat einen eigenen Navigationspunkt. Die Übungsbibliothek ist über den Trainingsplan erreichbar und bietet Suche und Filter für Muskelgruppe und Gerätetyp. Jede Übungsdetailansicht zeigt eine schematische Beispielposition mit Gerät oder Zubehör. Die Übungsdaten liegen in `exercises.js`, die Bildzuordnungen in `exercise-scenes.js`.
 
+## Onboarding für neue Nutzer
+
+Nach der ersten Anmeldung führt die App neue Konten in vier Schritten durch den Einstieg: Willkommen, Hauptziel und Trainingserfahrung, Tagesziele für Schritte und Kalorien, danach der Sprung in den Trainingsplan-Assistenten mit vorausgewähltem Ziel. Das Ergebnis liegt im synchronisierten Tagebuch (`profile.onboardedAt`), deshalb erscheint das Onboarding pro Konto nur einmal und auf keinem weiteren Gerät. Bestehende Konten mit Plänen oder Einträgen sehen es nicht. Unter **Konto und Einstellungen → Einführung ansehen** lässt es sich erneut öffnen. Der Code liegt in `onboarding.js`.
+
 ## Lebensmittel suchen und scannen
 
 Unter **Ernährung → + Eintragen** suchst du nach Name, Marke oder Barcode. **Barcode scannen** öffnet die Kamera und liest EAN- und UPC-Barcodes sowie Produkt-QR-Codes mit GTIN. Dafür braucht der Browser Zugriff auf die Kamera und eine HTTPS-Adresse oder `localhost`.

@@ -188,8 +188,9 @@ const accountSync = typeof window === "undefined" ? null : (() => {
   }
 
   function syncAll() {
-    for (const kind of documents.keys()) run(kind, pull);
+    return Promise.all([...documents.keys()].map((kind) => run(kind, pull)));
   }
+  let initial = Promise.resolve();
 
   document.addEventListener("visibilitychange", () => { if (!document.hidden) syncAll(); });
   window.addEventListener("online", syncAll);
@@ -204,7 +205,11 @@ const accountSync = typeof window === "undefined" ? null : (() => {
       timers.clear();
       running.clear();
       accountId = id ?? null;
-      if (accountId) syncAll();
+      initial = accountId ? syncAll() : Promise.resolve();
+    },
+    // Erfüllt sich nach dem ersten Abgleich mit dem Server (höchstens nach timeout ms).
+    ready(timeout = 8000) {
+      return Promise.race([initial, new Promise((resolve) => setTimeout(resolve, timeout))]);
     },
     changed(kind) {
       if (!accountId || !documents.has(kind)) return;
