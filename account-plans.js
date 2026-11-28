@@ -143,7 +143,9 @@
       renderRoute(focus);
       ({ plans } = await api("/api/plans"));
       await selectPlan(plans[0]?.id);
+      onboarding.maybeStart(account.id, { hasPlans: plans.length > 0 });
     } else {
+      onboarding.close();
       document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
       document.title = "Anmelden · Fitness-App";
       if (wasSignedIn && focus) loginTitle.focus();

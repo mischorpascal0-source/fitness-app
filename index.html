@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#111727">
+  <meta name="theme-color" content="#F4F6FB">
   <title>Anmelden · Fitness-App</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="cardio-garmin.css">
@@ -30,6 +30,7 @@
   <script src="cardio-session.js" defer></script>
   <script src="app.js" defer></script>
   <script src="social.js" defer></script>
+  <script src="onboarding.js" defer></script>
   <script src="account-plans.js" defer></script>
 </head>
 <body>
@@ -62,6 +63,7 @@
     <header class="page-header">
       <div class="app-brand"><span class="brand-mark"><svg aria-hidden="true"><use href="#icon-cardio"/></svg></span>Fitness-App</div>
       <h1 id="login-title" tabindex="-1">Anmelden</h1>
+      <p class="login-tagline">Training planen, Essen tracken, dranbleiben – alles an einem Ort.</p>
     </header>
     <section class="card library-panel">
       <form id="account-auth" hidden>
@@ -552,7 +554,7 @@
   <button id="active-workout" class="active-workout" type="button" hidden><span class="live-dot"></span><span><strong>Training läuft</strong><small id="active-workout-name"></small></span><svg aria-hidden="true"><use href="#icon-arrow"/></svg></button>
   <dialog id="account-dialog" aria-labelledby="account-dialog-title">
     <div class="detail-header"><h2 id="account-dialog-title">Konto und Einstellungen</h2><form method="dialog"><button class="plan-button" type="submit">Schließen</button></form></div>
-    <div class="planner-actions"><button class="plan-button" id="daily-open" type="button" aria-haspopup="dialog">Schritte &amp; Tagesziele</button></div>
+    <div class="planner-actions"><button class="plan-button" id="daily-open" type="button" aria-haspopup="dialog">Schritte &amp; Tagesziele</button><button class="plan-button" id="onboarding-reopen" type="button" aria-haspopup="dialog">Einführung ansehen</button></div>
     <details id="social-settings" class="account-social-settings">
       <summary>Social-Einstellungen</summary>
       <div class="social-settings-content">
@@ -771,6 +773,88 @@
         <button id="planner-step-back" class="plan-button" type="button" hidden>Zurück</button>
         <button id="planner-step-next" class="plan-button primary" type="button">Weiter</button>
         <button id="planner-submit" class="plan-button primary" type="submit" hidden>Plan erstellen</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="onboarding-dialog" class="onboarding" aria-labelledby="onboarding-title">
+    <form id="onboarding-form" novalidate>
+      <div class="onboarding-top">
+        <div class="onboarding-dots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <button class="text-button" id="onboarding-skip" type="button">Überspringen</button>
+      </div>
+
+      <section class="onboarding-step" data-step="welcome">
+        <div class="onboarding-hero" aria-hidden="true">
+          <span><svg><use href="#icon-strength"/></svg></span>
+          <span><svg><use href="#icon-nutrition"/></svg></span>
+          <span><svg><use href="#icon-cardio"/></svg></span>
+        </div>
+        <p class="eyebrow">Willkommen</p>
+        <h2 id="onboarding-title" tabindex="-1">Schön, dass du da bist!</h2>
+        <p class="onboarding-lead">In zwei Minuten richten wir die App für dich ein. Du kannst alles später wieder ändern.</p>
+        <ul class="onboarding-features">
+          <li><span class="icon-tile"><svg aria-hidden="true"><use href="#icon-strength"/></svg></span><div><strong>Training planen</strong><small>Plan erstellen, Sätze abhaken, Fortschritt sehen</small></div></li>
+          <li><span class="icon-tile"><svg aria-hidden="true"><use href="#icon-nutrition"/></svg></span><div><strong>Ernährung tracken</strong><small>Barcode scannen, Kalorien und Makros im Blick</small></div></li>
+          <li><span class="icon-tile"><svg aria-hidden="true"><use href="#icon-social"/></svg></span><div><strong>Gemeinsam dranbleiben</strong><small>Fortschritte mit Freunden teilen, wenn du willst</small></div></li>
+        </ul>
+      </section>
+
+      <section class="onboarding-step" data-step="goal" hidden>
+        <p class="eyebrow">Schritt 1 von 2</p>
+        <h2 tabindex="-1">Was ist dein Hauptziel?</h2>
+        <p class="onboarding-lead">Danach richten sich die Vorschläge für deinen Trainingsplan.</p>
+        <fieldset class="onboarding-choices">
+          <legend class="sr-only">Hauptziel</legend>
+          <label><input type="radio" name="goal" value="muscle" checked><span class="icon-tile"><svg aria-hidden="true"><use href="#icon-strength"/></svg></span><span><strong>Muskeln aufbauen</strong><small>Mehr Muskelmasse, sichtbare Form</small></span></label>
+          <label><input type="radio" name="goal" value="strength"><span class="icon-tile"><svg aria-hidden="true"><use href="#icon-weight"/></svg></span><span><strong>Stärker werden</strong><small>Mehr Gewicht bei den Grundübungen</small></span></label>
+          <label><input type="radio" name="goal" value="fitness"><span class="icon-tile"><svg aria-hidden="true"><use href="#icon-cardio"/></svg></span><span><strong>Fitter und gesünder</strong><small>Ausdauer, Beweglichkeit, Wohlbefinden</small></span></label>
+          <label><input type="radio" name="goal" value="lose"><span class="icon-tile"><svg aria-hidden="true"><use href="#icon-flame"/></svg></span><span><strong>Abnehmen</strong><small>Training plus Kalorien im Blick</small></span></label>
+        </fieldset>
+        <fieldset class="onboarding-segment">
+          <legend>Deine Trainingserfahrung</legend>
+          <div class="onboarding-segment-options">
+            <label><input type="radio" name="level" value="beginner" checked><span>Einsteiger</span></label>
+            <label><input type="radio" name="level" value="intermediate"><span>Fortgeschritten</span></label>
+          </div>
+        </fieldset>
+      </section>
+
+      <section class="onboarding-step" data-step="targets" hidden>
+        <p class="eyebrow">Schritt 2 von 2</p>
+        <h2 tabindex="-1">Deine Tagesziele</h2>
+        <p class="onboarding-lead">Das Dashboard zeigt dir jeden Tag, wie nah du dran bist.</p>
+        <div class="onboarding-target">
+          <div class="onboarding-target-heading">
+            <label for="onboarding-steps"><span class="icon-tile target-steps"><svg aria-hidden="true"><use href="#icon-steps"/></svg></span>Schritte pro Tag</label>
+            <output id="onboarding-steps-value" for="onboarding-steps">8.000</output>
+          </div>
+          <input id="onboarding-steps" name="steps" type="range" min="2000" max="20000" step="500" value="8000">
+          <p class="planner-note">8.000–10.000 Schritte sind ein guter Richtwert für den Alltag.</p>
+        </div>
+        <div class="onboarding-target">
+          <div class="onboarding-target-heading">
+            <label for="onboarding-calories"><span class="icon-tile target-calories"><svg aria-hidden="true"><use href="#icon-flame"/></svg></span>Kalorien pro Tag</label>
+          </div>
+          <div class="onboarding-number"><input id="onboarding-calories" name="calories" type="number" inputmode="numeric" min="1000" max="6000" step="50" value="2200" required><span>kcal</span></div>
+          <p class="planner-note" id="onboarding-calorie-hint">Ein grober Richtwert, kein persönlicher Bedarf. Dein genauer Bedarf hängt von Größe, Gewicht und Alltag ab.</p>
+        </div>
+      </section>
+
+      <section class="onboarding-step" data-step="done" hidden>
+        <div class="onboarding-hero is-done" aria-hidden="true"><span><svg><use href="#icon-check"/></svg></span></div>
+        <h2 tabindex="-1">Alles bereit!</h2>
+        <p class="onboarding-lead">Deine Ziele sind gespeichert. Am besten startest du jetzt mit deinem ersten Trainingsplan.</p>
+        <div class="onboarding-finish">
+          <button class="plan-button primary" type="button" data-finish="plan">Trainingsplan erstellen</button>
+          <button class="plan-button" type="button" data-finish="garmin">Garmin verbinden</button>
+          <button class="text-button" type="button" data-finish="home">Erst mal umsehen</button>
+        </div>
+      </section>
+
+      <p class="planner-note onboarding-status" id="onboarding-status" role="status"></p>
+      <div class="onboarding-actions">
+        <button class="plan-button" id="onboarding-back" type="button">Zurück</button>
+        <button class="plan-button primary" id="onboarding-next" type="submit">Los geht's</button>
       </div>
     </form>
   </dialog>
