@@ -78,6 +78,7 @@ const dailyTracking = (() => {
     try {
       localStorage.setItem(storageKey, JSON.stringify(next));
       data = next;
+      accountSync.changed("diary");
       render();
       return true;
     } catch {
@@ -611,6 +612,10 @@ const dailyTracking = (() => {
   }, 500);
   window.addEventListener("storage", (event) => {
     if (storageKey && (event.key === storageKey || event.key === null)) { data = read(); render(); }
+  });
+  accountSync.register("diary", {
+    key: (id) => "fitness-app.daily.v1." + id,
+    reload() { if (storageKey) { data = read(); render(); } },
   });
 
   return {

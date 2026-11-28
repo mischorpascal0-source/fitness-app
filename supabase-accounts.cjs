@@ -1,11 +1,12 @@
 const { createHash, randomBytes } = require("node:crypto");
-const { readJson, planIdFromPath, readEmail, readRegistration } = require("./account-http.cjs");
+const { readJson, planIdFromPath, documentKindFromPath, readDocumentUpdate, readEmail, readRegistration } = require("./account-http.cjs");
 const { normalizePlan } = require("./plan-data.js");
 const { foodCatalog, FoodCatalogError } = require("./food-catalog.cjs");
 
 const cookieNames = { access: "fitness_cloud_access", refresh: "fitness_cloud_refresh" };
 const maxSessionAge = 7 * 24 * 60 * 60;
 const tablePath = "/rest/v1/fitness_training_plans";
+const documentsPath = "/rest/v1/fitness_account_documents";
 
 class CloudError extends Error {
   constructor(status, message) {
@@ -172,6 +173,38 @@ function createSupabaseAccounts(baseUrl, publishableKey) {
 
   const record = ({ id, data, version }) => ({ id, plan: data, version });
 
+  async function documentRequest(request, session, kind) {
+    const failed = (result) => {
+      if (result.status === 401) throw new CloudError(401, "Deine Sitzung ist abgelaufen. Melde dich erneut an.");
+      if (["PGRST205", "42P01"].includes(result.body?.code)) {
+        throw new CloudError(503, "Die Datenbankmigration für die Gerätesynchronisierung fehlt in Supabase.");
+      }
+      throw new CloudError(502, "Die Daten konnten gerade nicht mit Supabase synchronisiert werden.");
+    };
+    const owned = new URLSearchParams({ owner_id: "eq." + session.user.id, kind: "eq." + kind });
+    if (request.method === "GET") {
+      const result = await call(`${documentsPath}?select=data,revision&${owned}`, { token: session.access_token });
+      if (!result.ok || !Array.isArray(result.body)) failed(result);
+      const [found] = result.body;
+      return { revision: found?.revision ?? 0, data: found?.data ?? null };
+    }
+    if (request.method !== "PUT") throw new CloudError(405, "Diese Anfrage wird nicht unterstützt.");
+    const update = await readDocumentUpdate(request);
+    if (!update) throw new CloudError(400, "Ungültige oder zu große Synchronisierungsdaten.");
+    const conflict = new CloudError(409, "Die Daten wurden auf einem anderen Gerät geändert.");
+    const result = update.revision === 0
+      ? await call(`${documentsPath}?select=revision`, {
+        method: "POST", token: session.access_token, data: { kind, data: update.data }, prefer: "return=representation",
+      })
+      : await call(`${documentsPath}?select=revision&${owned}&revision=eq.${update.revision}`, {
+        method: "PATCH", token: session.access_token, data: { data: update.data }, prefer: "return=representation",
+      });
+    if (result.status === 409 || result.body?.code === "23505") throw conflict;
+    if (!result.ok || !Array.isArray(result.body)) failed(result);
+    if (!result.body[0]) throw conflict;
+    return { revision: result.body[0].revision };
+  }
+
   async function foodRequest(request, session) {
     if (request.method !== "POST") throw new CloudError(405, "Diese Anfrage wird nicht unterstützt.");
     return foodCatalog(await readJson(request), async (path, options) => {
@@ -217,7 +250,8 @@ function createSupabaseAccounts(baseUrl, publishableKey) {
         return await authenticate(request, response, sendJson, origin, pathname === "/api/register");
       }
       const id = planIdFromPath(pathname);
-      if (!id && !["/api/session", "/api/logout", "/api/plans", "/api/social", "/api/foods"].includes(pathname)) {
+      const documentKind = documentKindFromPath(pathname);
+      if (!id && !documentKind && !["/api/session", "/api/logout", "/api/plans", "/api/social", "/api/foods"].includes(pathname)) {
         return sendJson(response, 404, { error: "Seite nicht gefunden." });
       }
       const session = await getSession(request, response, origin);
@@ -239,6 +273,7 @@ function createSupabaseAccounts(baseUrl, publishableKey) {
       if (!session) throw new CloudError(401, "Melde dich an, um fortzufahren.");
       if (pathname === "/api/social") return sendJson(response, 200, await socialRequest(request, session));
       if (pathname === "/api/foods") return sendJson(response, 200, await foodRequest(request, session));
+      if (documentKind) return sendJson(response, 200, await documentRequest(request, session, documentKind));
       if (method === "GET" && pathname === "/api/plans") {
         return sendJson(response, 200, { plans: await plansRequest(session, { list: true }) });
       }
@@ -277,6 +312,7 @@ function createSupabaseAccounts(baseUrl, publishableKey) {
       throw error;
     }
   }
+  handle.cloud = true;
   // Server-only context; access tokens and the integration store never enter /api/session JSON.
   handle.resolveSession = async (request, response, origin) => {
     const session = await getSession(request, response, origin);

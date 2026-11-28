@@ -97,6 +97,7 @@ const strengthDashboard = (() => {
       next = { ...next, revision: (latest.revision ?? 0) + 1 };
       localStorage.setItem(storageKey, JSON.stringify(next));
       journal = next;
+      accountSync.changed("journal");
       document.dispatchEvent(new Event("fitness:workoutchange"));
       return true;
     } catch {
@@ -108,7 +109,7 @@ const strengthDashboard = (() => {
   function renderWeek(now, weekday) {
     const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - weekday);
     const sunday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - weekday + 6);
-    weekRange.textContent = `${shortDate.format(monday)} – ${shortDate.format(sunday)} · In diesem Browser erfasst`;
+    weekRange.textContent = `${shortDate.format(monday)} – ${shortDate.format(sunday)} · Mit deinem Konto synchronisiert`;
     const from = dateKey(monday);
     const to = dateKey(sunday);
     const workouts = journal.workouts.filter(({ date }) => date >= from && date <= to);
@@ -1205,6 +1206,16 @@ const strengthDashboard = (() => {
   window.setInterval(renderTimers, 1000);
   window.addEventListener("storage", (event) => {
     if (!storageKey || (event.key !== storageKey && event.key !== null)) return;
+    reloadJournal();
+  });
+  accountSync.register("journal", {
+    key: (id) => `fitness-app.workout-journal.v1.${id}`,
+    revisioned: true,
+    reload() { if (storageKey) reloadJournal(); },
+  });
+
+  // Lädt das Protokoll nach einer Änderung in einem anderen Fenster oder auf einem anderen Gerät neu.
+  function reloadJournal() {
     actionDialog.dismissWithin(sheet);
     actionDialog.dismissWithin(dialog);
     journal = readJournal();
@@ -1215,7 +1226,7 @@ const strengthDashboard = (() => {
     }
     if (sheet.open) renderExercise();
     render();
-  });
+  }
 
   return {
     render,
